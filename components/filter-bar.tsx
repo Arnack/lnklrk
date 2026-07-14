@@ -10,7 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import type { Influencer } from "@/types/influencer"
-import { Filter, X, Tag } from "lucide-react"
+import { Filter, X, Tag, DollarSign } from "lucide-react"
 
 interface FilterBarProps {
   influencers: Influencer[]
@@ -23,6 +23,7 @@ export function FilterBar({ influencers, onFilterChange }: FilterBarProps) {
   const [selectedCategories, setSelectedCategories] = useState<string[]>([])
   const [selectedTags, setSelectedTags] = useState<string[]>([])
   const [followerRange, setFollowerRange] = useState<[number, number]>([0, 10000000])
+  const [priceRange, setPriceRange] = useState<[number, number]>([0, 10000])
   const [selectedGender, setSelectedGender] = useState<string>("")
   const [selectedAge, setSelectedAge] = useState<string>("")
 
@@ -37,9 +38,18 @@ export function FilterBar({ influencers, onFilterChange }: FilterBarProps) {
   const minFollowers = Math.min(...influencers.map((inf) => inf.followers), 0)
   const maxFollowers = Math.max(...influencers.map((inf) => inf.followers), 10000000)
 
+  // Find min and max rates
+  const rates = influencers.map((inf) => inf.rate).filter((r) => r != null && !isNaN(r))
+  const minRate = rates.length > 0 ? Math.min(...rates) : 0
+  const maxRate = rates.length > 0 ? Math.max(...rates) : 10000
+
   useEffect(() => {
     setFollowerRange([minFollowers, maxFollowers])
   }, [minFollowers, maxFollowers])
+
+  useEffect(() => {
+    setPriceRange([minRate, maxRate])
+  }, [minRate, maxRate])
 
   useEffect(() => {
     let filtered = [...influencers]
@@ -73,6 +83,12 @@ export function FilterBar({ influencers, onFilterChange }: FilterBarProps) {
     // Filter by follower range
     filtered = filtered.filter((inf) => inf.followers >= followerRange[0] && inf.followers <= followerRange[1])
 
+    // Filter by price/rate range
+    filtered = filtered.filter((inf) => {
+      if (inf.rate == null || isNaN(inf.rate)) return true
+      return inf.rate >= priceRange[0] && inf.rate <= priceRange[1]
+    })
+
     // Filter by gender
     if (selectedGender) {
       filtered = filtered.filter((inf) => {
@@ -95,7 +111,7 @@ export function FilterBar({ influencers, onFilterChange }: FilterBarProps) {
     }
 
     onFilterChange(filtered)
-  }, [influencers, searchTerm, selectedPlatforms, selectedCategories, selectedTags, followerRange, selectedGender, selectedAge])
+  }, [influencers, searchTerm, selectedPlatforms, selectedCategories, selectedTags, followerRange, priceRange, selectedGender, selectedAge])
 
   const clearFilters = () => {
     setSearchTerm("")
@@ -103,6 +119,7 @@ export function FilterBar({ influencers, onFilterChange }: FilterBarProps) {
     setSelectedCategories([])
     setSelectedTags([])
     setFollowerRange([minFollowers, maxFollowers])
+    setPriceRange([minRate, maxRate])
     setSelectedGender("")
     setSelectedAge("")
   }
@@ -257,6 +274,32 @@ export function FilterBar({ influencers, onFilterChange }: FilterBarProps) {
             </PopoverContent>
           </Popover>
 
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" className="flex gap-2">
+                <DollarSign className="h-4 w-4" />
+                {priceRange[0] === minRate && priceRange[1] === maxRate
+                  ? "Price"
+                  : `$${priceRange[0].toLocaleString()} – $${priceRange[1].toLocaleString()}`}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-80">
+              <div className="space-y-4">
+                <div className="flex justify-between text-sm">
+                  <span>${priceRange[0].toLocaleString()}</span>
+                  <span>${priceRange[1].toLocaleString()}</span>
+                </div>
+                <Slider
+                  min={minRate}
+                  max={maxRate}
+                  step={Math.max(1, Math.round((maxRate - minRate) / 100))}
+                  value={priceRange}
+                  onValueChange={(value) => setPriceRange(value as [number, number])}
+                />
+              </div>
+            </PopoverContent>
+          </Popover>
+
           <Select value={selectedGender} onValueChange={setSelectedGender}>
             <SelectTrigger className="w-[150px]">
               <SelectValue placeholder="Audience Gender" />
@@ -324,6 +367,13 @@ export function FilterBar({ influencers, onFilterChange }: FilterBarProps) {
             />
           </Badge>
         ))}
+
+        {(priceRange[0] !== minRate || priceRange[1] !== maxRate) && (
+          <Badge variant="secondary" className="flex items-center gap-1">
+            ${priceRange[0].toLocaleString()} – ${priceRange[1].toLocaleString()}
+            <X className="h-3 w-3 cursor-pointer" onClick={() => setPriceRange([minRate, maxRate])} />
+          </Badge>
+        )}
 
         {selectedGender && (
           <Badge variant="secondary" className="flex items-center gap-1">
